@@ -1,4 +1,4 @@
-import { FilterKind, SearchTipItem, SortBy } from './types';
+import { FilterKind, MailingListFrequency, SearchTipItem, SortBy } from './types';
 
 export const DEFAULT_SORT_BY = SortBy.MostRecent;
 export const DEFAULT_THEME = 'automatic';
@@ -16,6 +16,14 @@ export const SORT_OPTIONS = [
     label: 'Relevance',
     by: SortBy.Relevance,
   },
+];
+
+export const DEFAULT_MAILING_LIST_FREQUENCY = MailingListFrequency.Weekly;
+
+export const MAILING_LIST_FREQUENCY_OPTIONS = [
+  { label: 'Daily', value: MailingListFrequency.Daily },
+  { label: 'Weekly', value: MailingListFrequency.Weekly },
+  { label: 'Monthly', value: MailingListFrequency.Monthly },
 ];
 
 export const FILTER_CATEGORY_NAMES = {

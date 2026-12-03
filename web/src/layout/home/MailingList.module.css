@@ -1,0 +1,31 @@
+.wrapper {
+  background-color: var(--clo-secondary-15);
+}
+
+.legend {
+  max-width: 700px;
+  font-size: 1.1rem;
+}
+
+.form {
+  max-width: 640px;
+}
+
+.select {
+  min-width: 140px;
+}
+
+.status {
+  min-height: 1.5rem;
+  font-size: 0.95rem;
+}
+
+@media only screen and (max-width: 767.98px) {
+  .legend {
+    font-size: 0.95rem;
+  }
+
+  .select {
+    width: 100%;
+  }
+}

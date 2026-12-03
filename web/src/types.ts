@@ -93,6 +93,18 @@ export enum ErrorKind {
   NotFound,
 }
 
+// Value sent to the API: how often (in days) the subscriber wants updates
+export enum MailingListFrequency {
+  Daily = 1,
+  Weekly = 7,
+  Monthly = 30,
+}
+
+export interface JoinMailingListResponse {
+  success: boolean;
+  message?: string;
+}
+
 export interface BasicQuery {
   ts_query_web?: string;
   filters?: {

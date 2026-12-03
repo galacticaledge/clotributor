@@ -2,7 +2,15 @@ import { isEmpty, isNull, isUndefined } from 'lodash';
 import isArray from 'lodash/isArray';
 
 import { DEFAULT_SORT_BY } from '../data';
-import { Error, ErrorKind, FiltersReponse, Issue, SearchQuery } from '../types';
+import {
+  Error,
+  ErrorKind,
+  FiltersReponse,
+  Issue,
+  JoinMailingListResponse,
+  MailingListFrequency,
+  SearchQuery,
+} from '../types';
 
 interface FetchOptions {
   method: 'POST' | 'GET' | 'PUT' | 'DELETE' | 'HEAD';
@@ -156,6 +164,17 @@ class API_CLASS {
         headers: {
           'Content-Type': 'application/json',
         },
+      },
+    });
+  }
+
+  public joinMailingList(email: string, frequency: MailingListFrequency): Promise<JoinMailingListResponse> {
+    // The API reads the subscription details from the query string
+    const q = `email=${encodeURIComponent(email)}&frequency=${frequency}`;
+    return this.apiFetch({
+      url: `${this.API_BASE_URL}/mailing/join?${q}`,
+      opts: {
+        method: 'POST',
       },
     });
   }

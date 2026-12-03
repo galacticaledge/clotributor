@@ -4,13 +4,13 @@ use anyhow::{Error, Result};
 use axum::{
     Router,
     body::Body,
-    extract::{FromRef, RawQuery, State},
+    extract::{self, FromRef, RawQuery, State},
     http::{
         HeaderValue, Response, StatusCode,
         header::{CACHE_CONTROL, CONTENT_TYPE},
     },
     response::IntoResponse,
-    routing::{get, get_service},
+    routing::{get, get_service, post},
 };
 use config::Config;
 use mime::APPLICATION_JSON;
@@ -22,7 +22,7 @@ use tower_http::{
 };
 use tracing::error;
 
-use crate::db::{DynDB, SearchIssuesInput};
+use crate::db::{DynDB, JoinMailingListInput, SearchIssuesInput};
 
 /// Index HTML document cache duration.
 const INDEX_CACHE_MAX_AGE: usize = 300;
@@ -59,6 +59,8 @@ pub(crate) fn setup_router(cfg: &Arc<Config>, db: DynDB) -> Result<Router> {
     let router = Router::new()
         .route("/api/filters/issues", get(issues_filters))
         .route("/api/issues/search", get(search_issues))
+        .route("/api/mailing/join", post(join_mailing_list))
+        .route("/api/mailing/leave/{email}", get(leave_mailing_list))
         .route("/", get_service(index.clone()))
         .nest_service(
             "/static",
@@ -102,6 +104,33 @@ async fn search_issues(State(db): State<DynDB>, RawQuery(query): RawQuery) -> im
         .header(CONTENT_TYPE, APPLICATION_JSON.as_ref())
         .header(PAGINATION_TOTAL_COUNT, count.to_string())
         .body(Body::from(issues))
+        .map_err(internal_error)
+}
+
+// Handler that allows emails to be added to the mailing list
+async fn join_mailing_list(State(db): State<DynDB>, RawQuery(query): RawQuery) -> impl IntoResponse {
+    let query = query.unwrap_or_default();
+    let input: JoinMailingListInput =
+        serde_qs::from_str(&query).map_err(|_| StatusCode::BAD_REQUEST)?;
+    let subscription = db.join_mailing_list(&input).await.map_err(internal_error)?;
+
+    // Return the result as a JSON
+    Response::builder()
+        .header(CACHE_CONTROL, format!("max-age={DEFAULT_API_MAX_AGE}"))
+        .header(CONTENT_TYPE, APPLICATION_JSON.as_ref())
+        .body(Body::from(subscription))
+        .map_err(internal_error)
+}
+
+// Handler that unsubscribes an email from the mailing list
+async fn leave_mailing_list(State(db): State<DynDB>, extract::Path(email): extract::Path<String>) -> impl IntoResponse {
+    let unsubscribed = db.leave_mailing_list(&email).await.map_err(internal_error)?;
+
+    // Return the result as a JSON
+    Response::builder()
+        .header(CACHE_CONTROL, format!("max-age={DEFAULT_API_MAX_AGE}"))
+        .header(CONTENT_TYPE, APPLICATION_JSON.as_ref())
+        .body(Body::from(unsubscribed))
         .map_err(internal_error)
 }
 

@@ -6,7 +6,9 @@ use deadpool_postgres::Pool;
 #[cfg(test)]
 use mockall::automock;
 use serde::{Deserialize, Serialize};
-use tokio_postgres::types::Json;
+use serde_json::json;
+use tokio::io::Join;
+use tokio_postgres::{GenericClient, types::Json};
 
 /// Type alias to represent a DB trait object.
 pub(crate) type DynDB = Arc<dyn DB + Send + Sync>;
@@ -26,6 +28,12 @@ pub(crate) trait DB {
 
     /// Search issues that match the criteria provided.
     async fn search_issues(&self, input: &SearchIssuesInput) -> Result<(Count, JsonString)>;
+
+    // Add an email to a mailing list informing of new issues
+    async fn join_mailing_list(&self, input: &JoinMailingListInput) -> Result<JsonString>;
+
+    // Add an email to a mailing list informing of new issues
+    async fn leave_mailing_list(&self, input: &String) -> Result<JsonString>;
 }
 
 /// DB implementation backed by PostgreSQL.
@@ -63,6 +71,44 @@ impl DB for PgDB {
         let issues: String = row.get("issues");
         Ok((count, issues))
     }
+
+    async fn join_mailing_list(&self, input: &JoinMailingListInput) -> Result<JsonString> {
+        let db = self.pool.get().await?;
+
+        let row = db.query_opt(
+            "insert into mailing_list (email, frequency) values ($1, $2)
+            ON CONFLICT (email) DO UPDATE SET frequency = excluded.frequency
+            WHERE mailing_list.frequency <> excluded.frequency
+            RETURNING (xmax = 0) AS inserted",
+            &[&input.email, &input.frequency],
+        )
+        .await?;
+
+        let body = match row.map(|row| row.get::<_, bool>("inserted")) {
+            Some(true) => json!({ "success": true }),
+            Some(false) => json!({ "success": true, "message": "Subscription frequency updated" }),
+            None => json!({ "success": false, "message": "Email is already subscribed" }),
+        };
+
+        Ok(body.to_string())
+    }
+
+    async fn leave_mailing_list(&self, email: &String) -> Result<JsonString> {
+        let db = self.pool.get().await?;
+        let rows_affected = db.execute(
+            "delete from mailing_list where email = $1",
+            &[&email],
+        )
+        .await?;
+
+        let body = if rows_affected == 1 {
+            json!({ "success": true })
+        } else {
+            json!({ "success": false, "message": "Email is not subscribed" })
+        };
+
+        return Ok(body.to_string())
+   }
 }
 
 /// Query input used when searching for issues.
@@ -82,4 +128,10 @@ pub(crate) struct SearchIssuesInput {
     pub good_first_issue: Option<bool>,
     pub ts_query_web: Option<String>,
     pub no_linked_prs: Option<bool>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct JoinMailingListInput {
+    pub email: String,
+    pub frequency: i32,
 }

@@ -11,6 +11,7 @@ import { Issue, OutletContext } from '../../types';
 import Card from '../common/Card';
 import Searchbar from '../navigation/Searchbar';
 import styles from './Home.module.css';
+import MailingList from './MailingList';
 import SearchTip from './SearchTip';
 
 const Home = () => {
@@ -125,6 +126,8 @@ const Home = () => {
           </div>
         </div>
       </div>
+
+      <MailingList />
     </>
   );
 };
